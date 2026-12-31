@@ -13,7 +13,7 @@ os.environ["SMTP_HOST"] = ""
 os.environ["SENTRY_DSN"] = ""
 os.environ["INTERNAL_API_KEY"] = ""
 os.environ["ENABLE_DOCS"] = ""
-# Set TEST_DATABASE_URL to run the whole suite against PostgreSQL instead of SQLite.
+# Set TEST_DATABASE_URL to run the whole suite against PostgreSQL or MongoDB instead of SQLite.
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "")
 os.environ["DATABASE_PATH"] = os.path.join(tempfile.mkdtemp(prefix="jobsaathi-test-"), "test.db")
 
@@ -72,8 +72,7 @@ def make_pdf(lines) -> bytes:
 @pytest.fixture(autouse=True)
 def clean_state():
     database.init_db()
-    with database.connect() as db:
-        db.execute("DELETE FROM users")
+    database.clear_all()
     rate_limit.reset()
     web_scraper.clear_cache()
     yield

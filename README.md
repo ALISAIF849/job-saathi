@@ -20,7 +20,7 @@ It began as AIBIR, an entry for SIH 2025 (AI-Based Internship Recommendation Eng
 
 | Part | Technology |
 |---|---|
-| Backend | Python, FastAPI, SQLite or PostgreSQL |
+| Backend | Python, FastAPI; SQLite, PostgreSQL or MongoDB |
 | Frontend | Streamlit |
 | AI | Groq (model set by `GROQ_MODEL`) |
 | Internship listings | Google Jobs through SerpAPI |
@@ -52,7 +52,7 @@ Open http://localhost:8507 and create an account.
 
 All settings are environment variables; `backend/.env.example` lists them. The two keys are required. Everything else is optional:
 
-- **Storage.** Set `DATABASE_URL` to use PostgreSQL. Without it, accounts and resumes go to the SQLite file at `DATABASE_PATH`, which must sit on a persistent disk in production.
+- **Storage.** Set `DATABASE_URL` to a MongoDB (`mongodb+srv://...`) or PostgreSQL (`postgresql://...`) address. Without it, accounts and resumes go to the SQLite file at `DATABASE_PATH`, which must sit on a persistent disk in production.
 - **Email.** Set `SMTP_HOST`, `SMTP_USER` and `SMTP_PASSWORD` to make new accounts confirm their email with a code and to switch on password reset. Without them, accounts open immediately and there is no reset.
 - **Scanned resumes.** `pip install -r backend/requirements-ocr.txt` adds OCR. Without it, scanned PDFs are rejected with an explanation.
 - **Error tracking.** Set `SENTRY_DSN` to send unhandled backend errors to Sentry.
@@ -71,7 +71,7 @@ python -m pytest
 python -m pytest ../frontend/tests
 ```
 
-The tests use a temporary database and never call Groq, SerpAPI or a mail server. GitHub Actions runs them on every push. To run the backend suite against PostgreSQL, set `TEST_DATABASE_URL` to an empty test database first.
+The tests use a temporary database and never call Groq, SerpAPI or a mail server. GitHub Actions runs them on every push. To run the backend suite against PostgreSQL or MongoDB, set `TEST_DATABASE_URL` to an empty test database first.
 
 `python backend/scripts/score_folder.py <folder of PDFs>` scores every resume in a folder and writes a CSV, for comparing the score against resumes you have judged yourself.
 

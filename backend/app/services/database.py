@@ -1,7 +1,10 @@
 """Storage for users, sign-in sessions, email codes and resumes.
 
-Uses PostgreSQL when DATABASE_URL is set (for hosts without a persistent disk),
-otherwise a local SQLite file at DATABASE_PATH. The SQL below runs on both.
+DATABASE_URL decides where data lives:
+- postgresql://...            PostgreSQL
+- mongodb://... or mongodb+srv://...   MongoDB (handled by mongo_store.py, see the end of this file)
+- empty                       a local SQLite file at DATABASE_PATH
+The SQL below runs on both PostgreSQL and SQLite.
 """
 
 import json
@@ -62,8 +65,16 @@ ADDED_COLUMNS = [
 ]
 
 
+def is_mongo() -> bool:
+    return config.DATABASE_URL.lower().startswith(("mongodb://", "mongodb+srv://"))
+
+
 def is_postgres() -> bool:
-    return bool(config.DATABASE_URL)
+    return bool(config.DATABASE_URL) and not is_mongo()
+
+
+def kind() -> str:
+    return "MongoDB" if is_mongo() else "PostgreSQL" if is_postgres() else "SQLite"
 
 
 def now() -> str:
@@ -129,6 +140,24 @@ def init_db():
                 existing = {row["name"] for row in db.all(f"PRAGMA table_info({table})")}
                 if column not in existing:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
+def ping():
+    """Raises if the database cannot be reached."""
+    with connect() as db:
+        db.execute("SELECT 1")
+
+
+def count(table: str) -> int:
+    assert table in ("users", "sessions", "email_codes", "resumes")
+    with connect() as db:
+        return db.one(f"SELECT COUNT(*) AS n FROM {table}")["n"]
+
+
+def clear_all():
+    """Empty every table (tests only)."""
+    with connect() as db:
+        db.execute("DELETE FROM users")  # sessions, codes and resumes go with their user
 
 
 # ---------- Users ----------
@@ -293,3 +322,15 @@ def update_resume(resume_id: str, **fields):
 def delete_resume(resume_id: str, user_id: str):
     with connect() as db:
         db.execute("DELETE FROM resumes WHERE id = ? AND user_id = ?", (resume_id, user_id))
+
+
+# ---------- MongoDB ----------
+# With a MongoDB address, every public function above is replaced by its MongoDB twin.
+if is_mongo():
+    from app.services import mongo_store as _mongo
+
+    for _name in ("init_db", "ping", "count", "clear_all", "create_user", "get_user_by_email", "mark_email_verified",
+                  "set_password", "get_password_hash", "export_user", "delete_user", "create_session",
+                  "get_session_user", "delete_session", "save_code", "get_code", "count_code_attempt", "delete_code",
+                  "create_resume", "get_resume", "get_latest_resume", "list_resumes", "update_resume", "delete_resume"):
+        globals()[_name] = getattr(_mongo, _name)

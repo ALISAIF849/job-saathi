@@ -69,6 +69,5 @@ def test_delete_account_removes_user_and_resumes(client, auth_headers, resume_pd
     client.post("/resume/upload", headers=auth_headers, files={"resume": ("cv.pdf", resume_pdf, "application/pdf")})
     assert client.delete("/auth/me", headers=auth_headers).status_code == 200
     assert database.get_user_by_email("riya@example.com") is None
-    with database.connect() as db:
-        assert db.one("SELECT COUNT(*) AS n FROM resumes")["n"] == 0
-        assert db.one("SELECT COUNT(*) AS n FROM sessions")["n"] == 0
+    assert database.count("resumes") == 0
+    assert database.count("sessions") == 0

@@ -2,7 +2,7 @@
 
 Job Saathi is two services: the FastAPI backend and the Streamlit frontend. The backend has to keep accounts and resumes somewhere that survives a redeploy. Pick one:
 
-- **PostgreSQL (works on free hosting).** Create a free database at [neon.tech](https://neon.tech) or [supabase.com](https://supabase.com), copy its connection string, and set it as `DATABASE_URL`. No disk is needed.
+- **MongoDB Atlas or PostgreSQL (works on free hosting).** Use a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster (`mongodb+srv://...`) or a free PostgreSQL database from [neon.tech](https://neon.tech) (`postgresql://...`). Set its connection string as `DATABASE_URL`. No disk is needed.
 - **SQLite on a persistent disk.** Leave `DATABASE_URL` empty and point `DATABASE_PATH` at the disk. Without a disk, every redeploy deletes all users.
 
 ## Before you deploy
@@ -22,7 +22,7 @@ Backend:
 | `GROQ_API_KEY` | Yes | AI reviews, advisor, emails, cover letters |
 | `SERPAPI_KEY` | Yes | Live internship listings |
 | `INTERNAL_API_KEY` | Yes in production | Shared secret; the backend refuses callers that do not send it. Same value on the frontend |
-| `DATABASE_URL` | One of these two | PostgreSQL address, e.g. `postgresql://user:password@host/db?sslmode=require` |
+| `DATABASE_URL` | One of these two | MongoDB address (`mongodb+srv://user:password@cluster/jobsaathi`) or PostgreSQL address (`postgresql://user:password@host/db?sslmode=require`) |
 | `DATABASE_PATH` | One of these two | SQLite file on a persistent disk, e.g. `/var/data/jobsaathi.db`. Ignored when `DATABASE_URL` is set |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | No | Email. With these set, new accounts confirm their email and password reset is on |
 | `SENTRY_DSN` | No | Sends unhandled errors to [sentry.io](https://sentry.io) |
@@ -47,9 +47,9 @@ Frontend:
 
 `render.yaml` runs the whole app as one free service. `serve.py` starts the backend privately inside it and the site on the public port, so `INTERNAL_API_KEY` and `BACKEND_URL` need no setup.
 
-1. Create a free PostgreSQL database at [neon.tech](https://neon.tech) and copy its connection string (it starts with `postgresql://`).
+1. Get a cloud database address. **MongoDB Atlas:** in your cluster press **Connect > Drivers**, copy the `mongodb+srv://` string, put your database user's password in place of `<db_password>`, and add `/jobsaathi` before the `?`. Under **Network Access**, allow `0.0.0.0/0` so Render can reach it. **Or PostgreSQL:** create a free database at [neon.tech](https://neon.tech) and copy its `postgresql://` string. A MongoDB running on your own computer will not work: Render cannot reach it.
 2. Open **https://render.com/deploy?repo=https://github.com/ALISAIF849/job-saathi** and sign in with GitHub.
-3. Fill in `GROQ_API_KEY`, `SERPAPI_KEY` and `DATABASE_URL` (the Neon string). Add `CONTACT_EMAIL` and `OPERATOR_NAME`; leave the rest empty unless you use them.
+3. Fill in `GROQ_API_KEY`, `SERPAPI_KEY` and `DATABASE_URL` (the database address). Add `CONTACT_EMAIL` and `OPERATOR_NAME`; leave the rest empty unless you use them.
 4. Press **Apply**. The first build takes about five minutes. The link is `https://job-saathi.onrender.com` or similar, shown at the top of the service page.
 
 Things to know about the free plan:

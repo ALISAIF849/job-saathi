@@ -16,8 +16,8 @@ services:
         sync: false
       - key: SERPAPI_KEY
         sync: false
-      # Strongly recommended: a free PostgreSQL address (neon.tech). Without it, accounts are stored in a
-      # file that is wiped every time the free service restarts or goes to sleep.
+      # Strongly recommended: a MongoDB Atlas address (mongodb+srv://...) or a PostgreSQL one (postgresql://...).
+      # Without it, accounts are stored in a file that is wiped every time the free service restarts or sleeps.
       - key: DATABASE_URL
         sync: false
       # Shown in the privacy policy and terms

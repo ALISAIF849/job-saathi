@@ -40,7 +40,7 @@ async def lifespan(app: FastAPI):
     if not config.INTERNAL_API_KEY:
         logger.warning("INTERNAL_API_KEY is not set: anyone who can reach this backend can call it directly.")
     logger.info("Job Saathi backend ready (database: %s, AI: %s, jobs: %s, email: %s, OCR: %s, docs: %s)",
-                "PostgreSQL" if database.is_postgres() else config.DATABASE_PATH,
+                database.kind() if config.DATABASE_URL else config.DATABASE_PATH,
                 "on" if config.GROQ_API_KEY else "off", "on" if config.SERPAPI_KEY else "off",
                 "on" if mailer.enabled() else "off", "on" if resume_parser.ocr_available() else "off",
                 "on" if config.ENABLE_DOCS else "off")
@@ -123,8 +123,7 @@ def root():
 def health():
     """For uptime checks. Says nothing about how the server is set up; the startup log has that."""
     try:
-        with database.connect() as db:
-            db.execute("SELECT 1")
+        database.ping()
         database_ok = True
     except Exception:
         database_ok = False
