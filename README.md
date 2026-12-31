@@ -87,4 +87,8 @@ Name, email, a hashed password, and the text of each checked resume with its rep
 - **One server process.** The rate limiter counts in memory, so run a single backend instance. Scaling out needs a shared limiter such as Redis.
 - **SerpAPI's free plan is 250 searches a month.** Each new search query costs 2 and is then reused for an hour.
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) to put it online.
+## Put it online
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/ALISAIF849/job-saathi)
+
+The button deploys the whole app as one free service. [DEPLOYMENT.md](DEPLOYMENT.md) has the steps and other hosts.

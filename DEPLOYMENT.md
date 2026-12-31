@@ -8,7 +8,7 @@ Job Saathi is two services: the FastAPI backend and the Streamlit frontend. The 
 ## Before you deploy
 
 1. Create fresh API keys at [console.groq.com](https://console.groq.com) and [serpapi.com](https://serpapi.com/manage-api-key). Do not reuse keys that were ever committed, pasted into a chat, or shared.
-2. Make a shared secret for the two services: `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Set it as `INTERNAL_API_KEY` on **both** the backend and the frontend.
+2. Make a shared secret for the two services: `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Set it as `INTERNAL_API_KEY` on **both** the backend and the frontend. (Skip this for the one-click Render deploy, which does it itself.)
 3. Set up email (`SMTP_*`). Without it anyone can create accounts with addresses they do not own, and nobody can reset a forgotten password.
 4. Set `CONTACT_EMAIL` and `OPERATOR_NAME` on the frontend, read `frontend/legal.py`, and have the privacy policy and terms reviewed for where you operate.
 5. Run the tests: `cd backend && python -m pytest`.
@@ -43,20 +43,26 @@ Frontend:
 | `INTERNAL_API_KEY` | Yes in production | Must equal the backend's value |
 | `CONTACT_EMAIL`, `OPERATOR_NAME` | Yes in production | Shown in the privacy policy and terms |
 
-## Option 1: Render
+## Option 1: Render, one click (free)
 
-`render.yaml` describes both services and the backend's disk.
+`render.yaml` runs the whole app as one free service. `serve.py` starts the backend privately inside it and the site on the public port, so `INTERNAL_API_KEY` and `BACKEND_URL` need no setup.
 
-1. Push the repository to GitHub.
-2. On [render.com](https://render.com), choose **New > Blueprint** and select the repository.
-3. Enter `GROQ_API_KEY` and `SERPAPI_KEY` when asked. Render generates the backend's `INTERNAL_API_KEY`; copy that value into the frontend's `INTERNAL_API_KEY`. Fill in `DATABASE_URL`, the `SMTP_*` values and `SENTRY_DSN` if you use them, or leave them empty.
-4. After the first deploy, set the frontend's `BACKEND_URL` to the backend's real address if it differs.
+1. Create a free PostgreSQL database at [neon.tech](https://neon.tech) and copy its connection string (it starts with `postgresql://`).
+2. Open **https://render.com/deploy?repo=https://github.com/ALISAIF849/job-saathi** and sign in with GitHub.
+3. Fill in `GROQ_API_KEY`, `SERPAPI_KEY` and `DATABASE_URL` (the Neon string). Add `CONTACT_EMAIL` and `OPERATOR_NAME`; leave the rest empty unless you use them.
+4. Press **Apply**. The first build takes about five minutes. The link is `https://job-saathi.onrender.com` or similar, shown at the top of the service page.
 
-Persistent disks are a paid Render feature. On the free plan, set `DATABASE_URL` and delete the `disk:` block and `DATABASE_PATH` from `render.yaml`; otherwise the database is wiped on each deploy.
+Things to know about the free plan:
 
-To read scanned resumes, change the backend build command to `cd backend && pip install -r requirements.txt -r requirements-ocr.txt`. OCR needs about 1 GB of memory, more than Render's free plan gives.
+- The service sleeps after 15 minutes without visitors, and the next visit waits about a minute while it wakes. Open the link yourself shortly before someone important does, or use a paid instance.
+- It has 512 MB of memory, enough for the app without OCR.
+- Without `DATABASE_URL`, every sleep or redeploy deletes all accounts.
+
+To run the two halves as separate services instead, set `INTERNAL_API_KEY` to the same value on both, `BACKEND_URL` on the frontend, and use the start commands under Option 3.
 
 ## Option 2: Docker
+
+The root `Dockerfile` builds the same single service (`docker build -t job-saathi . && docker run -p 8507:8507 --env-file backend/.env job-saathi`), which is what Hugging Face Spaces, Fly.io and Railway can run. The compose file below runs the two halves as separate containers.
 
 ```bash
 # .env in the project root:

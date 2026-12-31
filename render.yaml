@@ -1,26 +1,31 @@
+# One-click deploy: https://render.com/deploy?repo=https://github.com/ALISAIF849/job-saathi
+# One free service runs the whole app. The backend stays private inside it (see serve.py).
 services:
-  # Backend FastAPI service
   - type: web
-    name: jobsaathi-backend
+    name: job-saathi
     runtime: python
-    buildCommand: cd backend && pip install -r requirements.txt
-    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /health
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt -r frontend/requirements-streamlit.txt
+    startCommand: python serve.py
+    healthCheckPath: /_stcore/health
     envVars:
       - key: PYTHON_VERSION
-        value: 3.11.0
+        value: 3.11.9
+      # Required
       - key: GROQ_API_KEY
         sync: false
       - key: SERPAPI_KEY
         sync: false
-      # A long random string. Copy the generated value into the frontend's INTERNAL_API_KEY: they must match.
-      - key: INTERNAL_API_KEY
-        generateValue: true
-      # Storage: either set DATABASE_URL to a PostgreSQL address (then delete DATABASE_PATH and the disk
-      # block below), or keep the SQLite file on the persistent disk. Without either, every deploy wipes all users.
+      # Strongly recommended: a free PostgreSQL address (neon.tech). Without it, accounts are stored in a
+      # file that is wiped every time the free service restarts or goes to sleep.
       - key: DATABASE_URL
         sync: false
-      # Optional email (verification and password reset) and error tracking. Leave empty to switch off.
+      # Shown in the privacy policy and terms
+      - key: CONTACT_EMAIL
+        sync: false
+      - key: OPERATOR_NAME
+        sync: false
+      # Optional: email (verification and password reset) and error tracking. Leave empty to switch off.
       - key: SMTP_HOST
         sync: false
       - key: SMTP_USER
@@ -28,30 +33,4 @@ services:
       - key: SMTP_PASSWORD
         sync: false
       - key: SENTRY_DSN
-        sync: false
-      - key: DATABASE_PATH
-        value: /var/data/jobsaathi.db
-    disk:
-      name: jobsaathi-data
-      mountPath: /var/data
-      sizeGB: 1
-
-  # Frontend Streamlit service
-  - type: web
-    name: jobsaathi-frontend
-    runtime: python
-    buildCommand: cd frontend && pip install -r requirements-streamlit.txt
-    startCommand: cd frontend && streamlit run streamlit_app.py --server.port $PORT --server.address 0.0.0.0
-    envVars:
-      - key: PYTHON_VERSION
-        value: 3.11.0
-      - key: BACKEND_URL
-        value: https://jobsaathi-backend.onrender.com
-      # Must equal the backend's INTERNAL_API_KEY
-      - key: INTERNAL_API_KEY
-        sync: false
-      # Shown in the privacy policy and terms
-      - key: CONTACT_EMAIL
-        sync: false
-      - key: OPERATOR_NAME
         sync: false
