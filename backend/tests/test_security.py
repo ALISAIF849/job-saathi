@@ -198,3 +198,24 @@ def test_email_errors_do_not_log_the_address(monkeypatch, caplog):
     monkeypatch.setattr(config, "SMTP_PASSWORD", "p")
     assert mailer.send("private.person@example.com", "s", "b") is False
     assert "private.person@example.com" not in caplog.text
+
+
+# ---------- Staying up ----------
+def test_site_stays_up_and_explains_when_the_database_is_unreachable(client, monkeypatch, caplog):
+    from app import main
+
+    def broken():
+        raise RuntimeError("connection to mongodb+srv://someone:s3cret-pass@cluster0.example.net failed: bad auth")
+
+    monkeypatch.setattr(main, "_database", {"ready": False, "tried_at": 0.0})
+    monkeypatch.setattr(main.database, "init_db", broken)
+    refused = client.post("/auth/login", json={"email": "riya@example.com", "password": "correct-horse"})
+    assert refused.status_code == 503 and "database" in refused.json()["detail"]
+    health = client.get("/health")
+    assert health.status_code == 200 and health.json() == {"status": "degraded", "database": False}
+    assert "s3cret-pass" not in caplog.text and "password in DATABASE_URL is wrong" in caplog.text
+
+    # Once the database answers again, the next attempt (after the retry pause) connects.
+    monkeypatch.setattr(main.database, "init_db", lambda: None)
+    monkeypatch.setattr(main, "DATABASE_RETRY_SECONDS", 0)
+    assert client.get("/auth/config").status_code == 200

@@ -1,5 +1,7 @@
 import hmac
 import logging
+import re
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -28,9 +30,53 @@ if config.SENTRY_DSN:
         logger.warning("SENTRY_DSN is set but sentry-sdk is not installed.")
 
 
+DATABASE_RETRY_SECONDS = 20
+_database = {"ready": False, "tried_at": 0.0}
+_database_lock = threading.Lock()
+
+
+def _explain(error: Exception) -> str:
+    """Why the database could not be reached, in plain words, with any password removed."""
+    text = re.sub(r"//[^@/\s]+@", "//***@", str(error))[:400]
+    low = text.lower()
+    if "authentication failed" in low or "bad auth" in low or "password authentication" in low:
+        hint = "The user name or password in DATABASE_URL is wrong."
+    elif "dns" in low or "name or service not known" in low or "getaddrinfo" in low or "could not translate host" in low:
+        hint = "The host name in DATABASE_URL does not exist. Copy the address again from your database provider."
+    elif "timed out" in low or "timeout" in low or "serverselection" in type(error).__name__.lower():
+        hint = ("The database did not answer. For MongoDB Atlas, open Network Access and allow 0.0.0.0/0; "
+                "also check the cluster is not paused.")
+    elif "invalid uri" in low or "must be escaped" in low or "invalid" in low:
+        hint = ("DATABASE_URL is not a valid address. Remove quotes and spaces, and if the password has symbols "
+                "like @ # / : use one made of letters and numbers.")
+    else:
+        hint = "Check DATABASE_URL."
+    return f"{hint} ({type(error).__name__}: {text})"
+
+
+def database_ready() -> bool:
+    """Set the database up on first use. After a failure, try again only every few seconds."""
+    if _database["ready"]:
+        return True
+    with _database_lock:
+        if _database["ready"]:
+            return True
+        if time.time() - _database["tried_at"] < DATABASE_RETRY_SECONDS:
+            return False
+        _database["tried_at"] = time.time()
+        try:
+            database.init_db()
+            _database["ready"] = True
+            logger.info("Database connected (%s).", database.kind())
+        except Exception as error:
+            logger.error("DATABASE NOT REACHABLE. The site stays up but nobody can sign in. %s", _explain(error))
+        return _database["ready"]
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    database.init_db()
+    # A database problem must not stop the server: the site would vanish behind a 502 with no explanation.
+    database_ready()
     if not config.GROQ_API_KEY:
         logger.warning("GROQ_API_KEY is not set: reviews, the advisor and AI writing are disabled.")
     if not config.SERPAPI_KEY:
@@ -74,6 +120,9 @@ def _refusal(request: Request):
     if config.INTERNAL_API_KEY and request.url.path not in OPEN_PATHS and request.method != "OPTIONS":
         if not hmac.compare_digest(request.headers.get("x-internal-key", ""), config.INTERNAL_API_KEY):
             return JSONResponse(status_code=403, content={"detail": "This service only accepts calls from the Job Saathi site."})
+    if request.url.path not in OPEN_PATHS and request.method != "OPTIONS" and not database_ready():
+        return JSONResponse(status_code=503, content={
+            "detail": "Job Saathi cannot reach its database right now. Try again in a minute."})
     return None
 
 
@@ -123,9 +172,11 @@ def root():
 def health():
     """For uptime checks. Says nothing about how the server is set up; the startup log has that."""
     try:
-        database.ping()
-        database_ok = True
+        database_ok = database_ready()
+        if database_ok:
+            database.ping()
     except Exception:
         database_ok = False
     body = {"status": "ok" if database_ok else "degraded", "database": database_ok}
-    return JSONResponse(status_code=200 if database_ok else 503, content=body)
+    # Always 200: a database outage should show a message on the site, not make the host restart it in a loop.
+    return JSONResponse(status_code=200, content=body)

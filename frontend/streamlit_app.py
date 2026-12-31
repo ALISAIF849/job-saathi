@@ -246,6 +246,19 @@ def sync_cookie():
     )
 
 
+@st.cache_data(ttl=20, show_spinner=False)
+def service_problem() -> str:
+    """A sentence for visitors when the service is not ready, or '' when all is well."""
+    try:
+        health = requests.get(f"{BACKEND_URL}/health", timeout=8).json()
+    except (requests.RequestException, ValueError):
+        return "Job Saathi is starting up. Give it a moment and refresh the page."
+    if not health.get("database"):
+        return ("Job Saathi cannot reach its database right now, so signing in is not possible. "
+                "Try again in a few minutes.")
+    return ""
+
+
 @st.cache_data(ttl=120, show_spinner=False)
 def email_enabled() -> bool:
     """Whether the server can send email (confirmation codes and password resets)."""
@@ -411,6 +424,8 @@ html("""
 sync_cookie()
 
 if not st.session_state.token:
+    if service_problem():
+        st.error(service_problem())
     render_sign_in()
     html('<p class="foot">Job Saathi. Scores are estimates and no substitute for a recruiter\'s read.</p>')
     st.stop()
