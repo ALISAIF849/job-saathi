@@ -1,0 +1,21 @@
+[theme]
+base = "light"
+primaryColor = "#0F172A"
+backgroundColor = "#F2F4F7"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0F172A"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+# Resumes are limited to 5 MB by the backend; do not accept more than that here either.
+maxUploadSize = 5
+enableXsrfProtection = true
+enableCORS = true
+
+[client]
+# Visitors see a short message, never a code traceback.
+showErrorDetails = "none"
+toolbarMode = "minimal"

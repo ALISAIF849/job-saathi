@@ -1,0 +1,44 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    # Reachable from this machine only. The frontend talks to it over the internal network.
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - SERPAPI_KEY=${SERPAPI_KEY}
+      # Required: a long random string, so only the frontend can call the backend
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env to a long random string}
+      - DATABASE_PATH=/data/jobsaathi.db
+      # Optional; empty values switch the feature off (see backend/.env.example)
+      - DATABASE_URL=${DATABASE_URL:-}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM=${SMTP_FROM:-}
+      - SENTRY_DSN=${SENTRY_DSN:-}
+    volumes:
+      - jobsaathi-data:/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "8507:8507"
+    environment:
+      - BACKEND_URL=http://backend:8001
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY}
+      # Shown in the privacy policy and terms
+      - CONTACT_EMAIL=${CONTACT_EMAIL:-}
+      - OPERATOR_NAME=${OPERATOR_NAME:-}
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  jobsaathi-data:
